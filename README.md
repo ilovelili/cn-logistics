@@ -65,6 +65,17 @@ Add two encrypted Supabase Vault secrets through the Dashboard:
 - `cn_navigator_email_webhook_secret` — exactly the same value as the Edge
   Function's `EMAIL_WEBHOOK_SECRET`
 
+Shipment update emails BCC the active Ops/Sales staff registered on the customer
+contacts, not the shipment's assignee snapshots. Each update fanout persists one
+customer delivery as the BCC owner and combines the contacts' staff assignments.
+Other contact deliveries do not BCC staff. A failed staff lookup is logged and
+the customer email proceeds without BCC; that staff copy is not retried separately.
+SMTP delivery still has the existing resend risk if sending succeeds but recording
+the delivery status fails.
+
+Deploy `20261129025430_deduplicate_shipment_staff_bcc.sql` before updating the email
+function. Already queued deliveries do not acquire BCC recipients retroactively.
+
 Apply the notification/email migrations through the project's database release
 workflow, then deploy the function:
 
