@@ -65,19 +65,23 @@ Add two encrypted Supabase Vault secrets through the Dashboard:
 - `cn_navigator_email_webhook_secret` — exactly the same value as the Edge
   Function's `EMAIL_WEBHOOK_SECRET`
 
-Shipment update emails BCC the active Ops/Sales staff registered on the customer
-contacts, not the shipment's assignee snapshots. Each update fanout persists one
-customer delivery as the BCC owner and combines the contacts' staff assignments.
-Other contact deliveries do not BCC staff. A failed staff lookup is logged and
-the customer email proceeds without BCC; that staff copy is not retried separately.
-SMTP delivery still has the existing resend risk if sending succeeds but recording
-the delivery status fails.
+Customer update emails are sent individually without staff BCC. Each update also
+queues one separate email per distinct active Ops/Sales staff mailbox registered
+on the customer contacts. Internal emails show the staff member as the recipient
+and prefix the subject with `【内部通知】`; body and attachments use the same
+customer-facing template and document snapshot. Recipient assignments are captured
+when the update is queued. Internal deliveries have their own status and retry
+attempts, so a failed internal send does not resend a successful customer email.
+The existing SMTP resend risk remains if sending succeeds but recording its
+delivery status fails.
 
-Deploy `20261129025430_deduplicate_shipment_staff_bcc.sql` before updating the email
-function. Already queued deliveries do not acquire BCC recipients retroactively.
+For the transition from staff BCC, deploy the updated email function first, then
+apply `20261130044019_separate_internal_shipment_emails.sql`. The function supports
+the old claim response while the migration is pending. No internal notifications
+are backfilled for updates queued before this migration. The retired BCC column
+is retained only for historical records.
 
-Apply the notification/email migrations through the project's database release
-workflow, then deploy the function:
+Deploy the function with:
 
 ```sh
 supabase functions deploy send-shipment-notification-email

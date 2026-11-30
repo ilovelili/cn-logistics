@@ -4,12 +4,12 @@ import { Buffer } from "node:buffer";
 // @ts-types="@types/nodemailer"
 import nodemailer from "nodemailer";
 import { buildUpdateDetails, type ShipmentChange } from "./change-details.ts";
-import { getShipmentUpdateBcc } from "./bcc-recipients.ts";
 
 interface EmailDelivery {
   id: string;
   shipment_job_id: string;
   recipient_email: string;
+  delivery_audience?: "customer" | "internal";
   previous_status: string;
   current_status: string;
   invoice_number: string | null;
@@ -176,14 +176,6 @@ Deno.serve(async (request) => {
 
   try {
     const port = parsePort(Deno.env.get("SES_SMTP_PORT") ?? "587");
-    const bcc =
-      deliveryType === "shipment_status"
-        ? await getShipmentUpdateBcc(
-            supabase,
-            delivery.id,
-            delivery.recipient_email,
-          )
-        : undefined;
     const transporter = nodemailer.createTransport({
       host: smtpHost,
       port,
@@ -221,8 +213,11 @@ Deno.serve(async (request) => {
     const result = await transporter.sendMail({
       from: `CN Navigator <${senderAddress}>`,
       to: delivery.recipient_email,
-      bcc,
-      subject: message.subject,
+      subject:
+        deliveryType === "shipment_status" &&
+        (delivery as EmailDelivery).delivery_audience === "internal"
+          ? `【内部通知】${message.subject}`
+          : message.subject,
       text: message.text,
       html: message.html,
       attachments,
